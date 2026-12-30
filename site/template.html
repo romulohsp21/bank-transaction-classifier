@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classificador de transações bancárias</title>
+<meta name="description" content="Classificação de descrições de extrato bancário de empresas em 26 contas contábeis, com TF-IDF, regressão logística calibrada e níveis de confiança. Dados sintéticos.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+  onload="renderMathInElement(document.getElementById('metodologia'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+<style>
+__CSS__
+</style>
+<style>
+/* page-specific chart bits (shared look stays in style.css) */
+.viz { --s-cv: #257de0; --s-sh: #f47230; --axis-line: #c2c2c2;
+  --t-auto: #0f5c4d; --t-high: #5f9e8f; --t-med: #b9d8cf; --t-man: #9aa0a6; }
+@media (prefers-color-scheme: dark) {
+  .viz { --s-cv: #338ced; --s-sh: #e76624; --axis-line: #474747;
+    --t-auto: #6cc3ad; --t-high: #3f8a78; --t-med: #24534a; --t-man: #6b7177; }
+}
+.chart { position: relative; }
+.chart svg { display: block; touch-action: pan-y; }
+.chart svg text { font: 12px var(--sans); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .ref { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart path.series { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.45; box-shadow: 0 4px 16px rgba(0,0,0,.10); z-index: 3; }
+.tip[hidden] { display: none; }
+.tip .t { color: var(--ink-3); font-size: 12px; margin-bottom: 2px; }
+.tip b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.ctl { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.statline { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; font-variant-numeric: tabular-nums; }
+.split { display: grid; grid-template-columns: 9em 1fr; gap: 6px 10px; align-items: center; font-size: 13px; margin-top: 12px; }
+.split .bar { display: flex; gap: 2px; height: 18px; }
+.split .bar div { border-radius: 4px; min-width: 2px; }
+.btn { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--ink-2); cursor: pointer; }
+/* category rows (HTML, so labels wrap on small screens) */
+.rows { position: relative; }
+.axis-top, .crow { display: grid; grid-template-columns: minmax(110px, 36%) 1fr 3.2em; gap: 8px; align-items: center; }
+.axis-top { font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
+.axis-top .ticks { position: relative; height: 14px; }
+.axis-top .ticks span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.crow { font-size: 13px; padding: 3px 0; border-top: 1px solid var(--rule); }
+.crow .name { color: var(--ink-2); line-height: 1.25; }
+.crow .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-size: 12px; }
+.track { position: relative; height: 16px; }
+.track .gl { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule); }
+.track .link { position: absolute; top: 7px; height: 2px; background: var(--ink-3); opacity: .45; }
+.track .pt { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.track.stack { display: flex; gap: 2px; height: 14px; }
+.track.stack div { border-radius: 3px; min-width: 0; }
+.crow:hover .name { color: var(--ink); }
+/* try-it box */
+.try input[type=text] { font: inherit; font-family: var(--mono); font-size: 14px; width: 100%; padding: 8px 10px; border: 1px solid var(--rule);
+  border-radius: 8px; background: var(--bg); color: var(--ink); text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.chips button { font: 12px var(--mono); padding: 4px 8px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.out .r { display: grid; grid-template-columns: minmax(120px, 40%) 1fr 4em; gap: 8px; align-items: center; font-size: 14px; padding: 4px 0; }
+.out .r .b { height: 12px; border-radius: 4px; background: var(--accent); }
+.out .r .v { text-align: right; font-variant-numeric: tabular-nums; }
+.out .verdict { margin: 10px 0 0; font-size: 14px; }
+.eq { overflow-x: auto; }
+.seg button:focus-visible, .btn:focus-visible, .chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main class="viz">
+
+<header class="page">
+  <div class="kicker">Machine learning · Open Finance</div>
+  <h1>Classificador de transações bancárias</h1>
+  <p class="lede">Dá para ler a descrição de cada lançamento do extrato de uma empresa e postá-lo sozinho numa das 26 contas do
+    plano de contas, com 99% de precisão? Em dados sintéticos parecidos com os de treino, sim, para cerca de __AUTO_CV__ dos
+    lançamentos; quando o banco escreve de outro jeito, só __AUTO_SH__ passam do limiar e a precisão cai para __PAUTO_SH__.</p>
+  <div class="byline">
+    <span>__AUTHOR__</span>
+    <span>Atualizado em __UPDATED__</span>
+    <a href="__GITHUB__">Código e metodologia no GitHub</a>
+  </div>
+  <nav class="toc" aria-label="Sumário">
+    <a href="#paineis">Painéis</a>
+    <a href="#como-ler">Como ler</a>
+    <a href="#metodologia">Metodologia</a>
+    <a href="#como-replicar">Como replicar</a>
+    <a href="#dados">Dados</a>
+    <a href="#limitacoes">Limitações</a>
+    <a href="#referencias">Referências</a>
+  </nav>
+</header>
+
+<section class="kpis" aria-label="Números principais">
+    __KPIS__
+</section>
+<p class="caption">Dados sintéticos. “Conjunto deslocado”: __N_SHIFT__ transações com nomes de contrapartes e modelos de
+  descrição que não aparecem nas __N_TRAIN__ de treino. Avaliação contra os rótulos limpos.</p>
+
+<section id="paineis">
+  <h2>Painéis</h2>
+
+  <div class="panel" id="p-thr">
+    <p class="panel-title">Limiar de confiança: quanto vai direto e com que precisão</p>
+    <p class="panel-sub">Cada lançamento com probabilidade calibrada da classe prevista ≥ limiar é postado sem revisão; o resto vai para revisão.</p>
+    <div class="controls">
+      <label>Limiar: <b id="thr-val"></b><input type="range" id="thr" min="0" step="1" aria-describedby="thr-read"></label>
+      <button type="button" class="btn" id="thr-reset">Voltar ao limiar pré-registrado (__T_AUTO__)</button>
+    </div>
+    <div class="legend"><span><span class="dot" style="background:var(--s-cv)"></span>Validação cruzada</span>
+      <span><span class="dot" style="background:var(--s-sh)"></span>Conjunto deslocado</span>
+      <span><span class="key" style="display:inline-block;width:16px;border-top:2px dashed var(--ink-3)"></span>Meta de 99%</span></div>
+    <div class="chart" id="chart-thr"></div>
+    <p class="statline" id="thr-read" aria-live="polite"></p>
+    <div class="split" id="thr-split"></div>
+    <p class="caption">Curva de cobertura × precisão da regressão logística calibrada; cada ponto é um limiar. Lançamentos
+      previstos como evento societário raro ficam sempre fora (configuração manual). Fonte:
+      <code>results/tables/coverage_precision_lr.csv</code>.</p>
+  </div>
+
+  <div class="panel" id="p-cat">
+    <p class="panel-title">Por categoria</p>
+    <p class="panel-sub" id="cat-sub"></p>
+    <div class="controls">
+      <div class="ctl"><span id="lab-view">Mostrar</span><div class="seg" role="group" aria-labelledby="lab-view" id="seg-view"></div></div>
+      <div class="ctl" id="ctl-model"><span id="lab-model">Modelo</span><div class="seg" role="group" aria-labelledby="lab-model" id="seg-model"></div></div>
+    </div>
+    <div class="legend" id="cat-legend"></div>
+    <div class="rows" id="cat-rows"></div>
+    <p class="caption" id="cat-cap"></p>
+  </div>
+
+  <div class="panel try" id="p-try">
+    <p class="panel-title">Teste uma descrição</p>
+    <p class="panel-sub">O modelo roda no seu navegador, com os pesos exportados da regressão logística (só as __WEB_N__ variáveis
+      de maior peso, de __WEB_FULL__, reajustada só com elas). Concorda com o modelo completo em __WEB_AGREE_IN__ de uma amostra
+      nova no estilo do treino e em __WEB_AGREE__ do conjunto deslocado, onde o modelo completo também é instável.</p>
+    <div class="controls">
+      <label style="flex:1 1 280px">Descrição do extrato<input type="text" id="try-text" maxlength="80" autocomplete="off" spellcheck="false"></label>
+      <div class="ctl"><span id="lab-dir">Sentido</span><div class="seg" role="group" aria-labelledby="lab-dir" id="seg-dir"></div></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="out" id="try-out" aria-live="polite"></div>
+    <p class="caption">Probabilidades calibradas (temperatura \(T\) = __TEMP__). Nível: automático se ≥ __T_AUTO__; alta confiança
+      se ≥ __T_HIGH__; senão média (revisão); integralização de capital e distribuição de lucros vão sempre para configuração manual.</p>
+  </div>
+</section>
+
+<section id="como-ler">
+  <h2>Como ler</h2>
+  <p>No primeiro painel, a curva azul (validação cruzada) fica colada no topo: quase tudo pode ser postado sozinho com 99% de
+    acerto. A laranja mostra o mesmo modelo diante de um “banco novo”, com frases e nomes que ele nunca viu: no limiar escolhido
+    antes (__T_AUTO__) a precisão cai para __PAUTO_SH__, e para chegar a 99% seria preciso um limiar de __T_NEEDED__. O segundo
+    painel mostra onde: contas cujo vocabulário muda por inteiro (energia e água, telefone, aplicações, vendas em cartão)
+    despencam, e as regras de palavra-chave caem tanto quanto o modelo (macro-F1 de __F1_RULES_SH__ contra __F1_LR_SH__). Lição: limiares calibrados num estilo de extrato não
+    valem para outro sem uma amostra auditada nova.</p>
+</section>
+
+<section id="metodologia">
+  <h2>Metodologia</h2>
+  <p>Desenho registrado antes de rodar os modelos: <a href="design.md"><code>docs/design.md</code></a> (as mudanças pós-resultado estão na seção 10).</p>
+  <div class="eq">$$x_{t} = \frac{\mathrm{tf}_{t}\cdot \mathrm{idf}_t}{\lVert \mathrm{tf}\cdot\mathrm{idf}\rVert_2},
+    \qquad \mathrm{idf}_t = \ln\frac{1+n}{1+\mathrm{df}_t} + 1$$</div>
+  <p>TF-IDF: palavras (1–2 termos) e pedaços de 3 a 5 letras; termos raros no corpus pesam mais. Cada bloco tem norma 1.</p>
+  <div class="eq">$$P(y=k\mid x) = \frac{e^{\beta_{k0}+\beta_k^\top x}}{\sum_{j=1}^{26} e^{\beta_{j0}+\beta_j^\top x}},
+    \qquad \min_\beta\; -\sum_i \log P(y_i\mid x_i) + \frac{1}{2C}\sum_k \lVert\beta_k\rVert^2$$</div>
+  <p>Regressão logística multinomial com penalidade L2 (\(C = 10\), fixado antes). Comparada com regras de palavra-chave,
+    SVM linear e boosting.</p>
+  <div class="eq">$$\hat p = \mathrm{softmax}(z/T), \qquad T^{*} = \arg\min_T \; \text{log-loss}_{\text{fora da dobra}}(T)$$</div>
+  <p>Calibração por temperatura: um único número \(T\), escolhido nas previsões fora da dobra da validação cruzada (5 dobras).</p>
+  <div class="eq">$$t_{\text{auto}} = \min\{\, t : \text{precisão}(\hat p \ge t) \ge 0{,}99 \,\}$$</div>
+  <p>O menor limiar que ainda dá 99% de precisão na validação cruzada; o mesmo número é aplicado ao conjunto deslocado.</p>
+</section>
+
+<section id="como-replicar">
+  <h2>Como replicar</h2>
+  <ol>
+    <li><strong>Ambiente.</strong> Python 3.11: <code>pip install -r requirements.txt</code>.</li>
+    <li><strong>Dados sintéticos</strong> — <code>src/btc/taxonomy.py</code> (as 26 contas) e <code>src/btc/generate.py</code>
+      (modelos de descrição, nomes inventados, ruído, rótulos trocados). Confira com <code>python -m pytest -q tests/test_generator.py</code>.</li>
+    <li><strong>Linha de base</strong> — <code>src/btc/rules.py</code>: regras de palavra-chave em ordem; <code>tests/test_rules.py</code>
+      garante que nenhuma regra usa palavras que só existem no conjunto deslocado.</li>
+    <li><strong>Modelos</strong> — <code>src/btc/models.py</code>: TF-IDF de palavras e caracteres, regressão logística, SVM linear e boosting.</li>
+    <li><strong>Avaliação, calibração e níveis</strong> — <code>src/btc/pipeline.py</code> com <code>src/btc/calibration.py</code>:
+      validação cruzada, conjunto deslocado, temperatura, limiares e tabelas em <code>results/</code>. Rode <code>python run_all.py</code>.</li>
+    <li><strong>Página</strong> — <code>src/btc/export.py</code> exporta os pesos, <code>site/scorer.js</code> repete o cálculo em
+      JavaScript e <code>site/build_site.py</code> gera esta página; <code>python -m pytest -q</code> roda todos os testes.</li>
+  </ol>
+  <p>Tempo estimado: ~1 semana de estudo (o README liga cada passo a capítulos do ISLP).</p>
+</section>
+
+<section id="dados">
+  <h2>Dados</h2>
+  <ul>
+    <li><strong>Treino (sintético)</strong>: __N_TRAIN__ transações de <code>src/btc/generate.py</code>, semente fixa; descrição,
+      valor, sentido (crédito/débito) e conta; __NOISE__ dos rótulos trocados de propósito.</li>
+    <li><strong>Conjunto deslocado (sintético)</strong>: __N_SHIFT__ transações com outros modelos de descrição e outras listas de nomes.</li>
+    <li><strong>Nomes</strong>: empresas e adquirentes inventados; pessoas são combinações aleatórias de nomes e sobrenomes comuns.</li>
+  </ul>
+  <p>Não existe base pública rotulada de extratos de empresas brasileiras; nenhum dado real foi usado.</p>
+</section>
+
+<section id="limitacoes">
+  <h2>Limitações</h2>
+  <div class="callout warn">
+  <ul>
+    <li><strong>Dados sintéticos:</strong> o gerador é mais simples que um banco real, então todos os números são otimistas,
+      inclusive os do conjunto deslocado.</li>
+    <li><strong>O limiar não viaja:</strong> fixado em __T_AUTO__ na validação cruzada (precisão __PAUTO_CV__), deu __PAUTO_SH__ no
+      conjunto deslocado; hipótese H3 __H3__. Um banco novo pede uma amostra auditada nova.</li>
+    <li><strong>Regras e gerador têm o mesmo autor:</strong> as regras são favorecidas na validação cruzada; no deslocado elas
+      ganharam do modelo (hipótese H1 __H1__).</li>
+    <li><strong>Só texto, valor e sentido:</strong> um sistema real cruzaria campos estruturados (tipo de transação, CNPJ/CPF da
+      contraparte, contas da própria empresa), que aqui não existem.</li>
+    <li><strong>Erros de sentido:</strong> o modelo às vezes prevê uma conta de crédito para um débito. Bloquear as contas
+      incompatíveis com o sentido (análise pós-resultado) leva a acurácia no deslocado a __PH_ACC_SH__ e a precisão automática a
+      __PH_PAUTO_SH__, ainda longe de 99%. O modelo da página não usa esse bloqueio.</li>
+  </ul>
+  </div>
+  <p>Lista completa no <a href="__GITHUB__#limitations">README</a>.</p>
+</section>
+
+<section id="referencias">
+  <h2>Referências</h2>
+  <ul>
+    <li>JAMES, G.; WITTEN, D.; HASTIE, T.; TIBSHIRANI, R.; TAYLOR, J., 2023. <em>An Introduction to Statistical Learning: with Applications in Python</em>. Springer.</li>
+    <li>MANNING, C. D.; RAGHAVAN, P.; SCHÜTZE, H., 2008. <em>Introduction to Information Retrieval</em>. Cambridge University Press.</li>
+    <li>GUO, C.; PLEISS, G.; SUN, Y.; WEINBERGER, K. Q., 2017. On calibration of modern neural networks. <em>ICML</em>.</li>
+    <li>PEDREGOSA, F. et al., 2011. Scikit-learn: machine learning in Python. <em>Journal of Machine Learning Research</em>.</li>
+  </ul>
+</section>
+
+<footer class="page">
+  <p>Todos os dados são sintéticos, gerados pelo código do repositório. Código sob licença MIT.</p>
+  <p>Construído com assistência de IA (Claude); o autor definiu as perguntas e conduziu o trabalho.</p>
+</footer>
+</main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+__SCORER__
+</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var NS = "http://www.w3.org/2000/svg";
+  var K = D.cats.length;
+
+  function nf(x, d) {
+    if (x === null || x === undefined || !isFinite(x)) return "–";
+    return x.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function pc(x, d) { return x === null || x === undefined ? "–" : nf(100 * x, d === undefined ? 1 : d) + "%"; }
+  function el(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function seg(host, items, cur, onPick) {
+    host.textContent = "";
+    items.forEach(function (it) {
+      var b = h("button", null, it[1]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(it[0] === cur));
+      b.addEventListener("click", function () {
+        host.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+        b.setAttribute("aria-pressed", "true");
+        onPick(it[0]);
+      });
+      host.appendChild(b);
+    });
+  }
+
+  // ---------------------------------------------------------------- panel 1: threshold
+  var C = D.curve, N = C.t.length;
+  var iAuto = 0;
+  C.t.forEach(function (t, i) { if (Math.abs(t - D.t_auto) < Math.abs(C.t[iAuto] - D.t_auto)) iAuto = i; });
+  var slider = document.getElementById("thr");
+  slider.max = N - 1;
+  slider.value = iAuto;
+  var host1 = document.getElementById("chart-thr");
+  var W = 640, H = 340, m = { l: 52, r: 16, t: 12, b: 42 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  var y0 = 0.5, y1 = 1.0;
+  function X(v) { return m.l + v * pw; }
+  function Y(v) { return m.t + (y1 - Math.max(y0, v)) / (y1 - y0) * ph; }
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img",
+    "aria-label": "Curva de cobertura contra precisão para validação cruzada e conjunto deslocado" }, host1);
+  [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach(function (v) {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), "class": "grid" }, svg);
+    el("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, svg, nf(100 * v, 0) + "%");
+  });
+  [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+    el("text", { x: X(v), y: H - m.b + 18, "text-anchor": "middle" }, svg, nf(100 * v, 0) + "%");
+  });
+  el("text", { x: m.l + pw / 2, y: H - 6, "text-anchor": "middle" }, svg, "Parcela lançada automaticamente");
+  el("text", { x: 14, y: m.t + ph / 2, "text-anchor": "middle", transform: "rotate(-90 14 " + (m.t + ph / 2) + ")" }, svg, "Precisão");
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0.99), y2: Y(0.99), "class": "ref" }, svg);
+  function pathOf(cov, prec) {
+    var d = "", pen = false;
+    for (var i = 0; i < N; i++) {
+      if (prec[i] === null || cov[i] === 0) { pen = false; continue; }
+      d += (pen ? "L" : "M") + X(cov[i]).toFixed(1) + "," + Y(prec[i]).toFixed(1);
+      pen = true;
+    }
+    return d;
+  }
+  el("path", { d: pathOf(C.cov_cv, C.prec_cv), "class": "series", stroke: "var(--s-cv)" }, svg);
+  el("path", { d: pathOf(C.cov_sh, C.prec_sh), "class": "series", stroke: "var(--s-sh)" }, svg);
+  var mk1 = el("circle", { r: 6, fill: "var(--s-cv)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+  var mk2 = el("circle", { r: 6, fill: "var(--s-sh)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+  var tip1 = h("div", "tip"); tip1.hidden = true; host1.appendChild(tip1);
+
+  function setThr(i) {
+    var t = C.t[i];
+    document.getElementById("thr-val").textContent = nf(t, 3);
+    var place = function (mk, cov, prec) {
+      if (prec === null || cov === 0) { mk.setAttribute("visibility", "hidden"); return; }
+      mk.setAttribute("visibility", "visible"); mk.setAttribute("cx", X(cov)); mk.setAttribute("cy", Y(prec));
+    };
+    place(mk1, C.cov_cv[i], C.prec_cv[i]);
+    place(mk2, C.cov_sh[i], C.prec_sh[i]);
+    document.getElementById("thr-read").textContent =
+      "Limiar " + nf(t, 3) + ": validação cruzada — " + pc(C.cov_cv[i], 0) + " lançado automaticamente, precisão " +
+      pc(C.prec_cv[i]) + "; conjunto deslocado — " + pc(C.cov_sh[i], 0) + ", precisão " + pc(C.prec_sh[i]) + ".";
+    var sp = document.getElementById("thr-split");
+    sp.textContent = "";
+    [["Validação cruzada", C.cov_cv[i]], ["Deslocado", C.cov_sh[i]]].forEach(function (r) {
+      sp.appendChild(h("div", null, r[0]));
+      var bar = h("div", "bar");
+      var a = h("div"); a.style.width = (100 * r[1]) + "%"; a.style.background = "var(--t-auto)";
+      a.title = "Automático: " + pc(r[1], 0);
+      var b = h("div"); b.style.flex = "1"; b.style.background = "var(--t-med)";
+      b.title = "Revisão: " + pc(1 - r[1], 0);
+      bar.appendChild(a); bar.appendChild(b);
+      sp.appendChild(bar);
+    });
+    var lg = h("div", "legend");
+    lg.style.gridColumn = "1 / -1";
+    lg.innerHTML = '<span><span class="sw" style="background:var(--t-auto)"></span>Automático</span>' +
+      '<span><span class="sw" style="background:var(--t-med)"></span>Revisão</span>';
+    sp.appendChild(lg);
+  }
+  slider.addEventListener("input", function () { setThr(+slider.value); });
+  document.getElementById("thr-reset").addEventListener("click", function () { slider.value = iAuto; setThr(iAuto); });
+  svg.addEventListener("mousemove", function (ev) {
+    var r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width, sy = (ev.clientY - r.top) * H / r.height;
+    var best = null, bd = 1e9;
+    for (var i = 0; i < N; i++) {
+      [["cv", C.cov_cv[i], C.prec_cv[i]], ["sh", C.cov_sh[i], C.prec_sh[i]]].forEach(function (p) {
+        if (p[2] === null || p[1] === 0) return;
+        var d = Math.hypot(X(p[1]) - sx, Y(p[2]) - sy);
+        if (d < bd) { bd = d; best = [i, p[0]]; }
+      });
+    }
+    if (!best || bd > 28) { tip1.hidden = true; return; }
+    var i = best[0], cv = best[1] === "cv";
+    tip1.innerHTML = '<div class="t">' + (cv ? "Validação cruzada" : "Conjunto deslocado") + "</div>Limiar <b>" + nf(C.t[i], 3) +
+      "</b><br>Automático <b>" + pc(cv ? C.cov_cv[i] : C.cov_sh[i], 0) + "</b> · precisão <b>" + pc(cv ? C.prec_cv[i] : C.prec_sh[i]) + "</b>";
+    tip1.hidden = false;
+    var px = (ev.clientX - r.left), py = (ev.clientY - r.top);
+    tip1.style.transform = "translate(" + Math.min(px + 12, r.width - 200) + "px," + Math.max(py - 70, 0) + "px)";
+  });
+  svg.addEventListener("mouseleave", function () { tip1.hidden = true; });
+  setThr(iAuto);
+
+  // ---------------------------------------------------------------- panel 2: per category
+  var S2 = { view: "f1", model: "lr" };
+  var rowsHost = document.getElementById("cat-rows"), tip2 = h("div", "tip"); tip2.hidden = true;
+  function tipAt(ev, html) {
+    var r = rowsHost.getBoundingClientRect();
+    tip2.innerHTML = html; tip2.hidden = false;
+    tip2.style.transform = "translate(" + Math.min(ev.clientX - r.left + 12, r.width - 230) + "px," + (ev.clientY - r.top + 14) + "px)";
+  }
+  function drawCats() {
+    rowsHost.textContent = "";
+    rowsHost.appendChild(tip2);
+    document.getElementById("ctl-model").style.display = S2.view === "f1" ? "" : "none";
+    var lg = document.getElementById("cat-legend"), cap = document.getElementById("cat-cap"), sub = document.getElementById("cat-sub");
+    var idx = D.cats.map(function (_, i) { return i; });
+    if (S2.view === "f1") {
+      var f = D.f1[S2.model];
+      idx.sort(function (a, b) { return f.shift[b] - f.shift[a]; });
+      sub.textContent = "F1 de cada conta: validação cruzada e conjunto deslocado. A distância entre os pontos é a perda fora da distribuição.";
+      lg.innerHTML = '<span><span class="dot" style="background:var(--s-cv)"></span>Validação cruzada</span>' +
+        '<span><span class="dot" style="background:var(--s-sh)"></span>Conjunto deslocado (valor à direita)</span>';
+      cap.innerHTML = "F1 = média harmônica de precisão e cobertura de cada conta, contra os rótulos limpos. Fonte: <code>results/tables/per_category_f1.csv</code>.";
+      var ax = h("div", "axis-top"); ax.appendChild(h("div")); var tk = h("div", "ticks");
+      [0, 0.25, 0.5, 0.75, 1].forEach(function (v) { var s = h("span", null, nf(v, 2)); s.style.left = (100 * v) + "%"; tk.appendChild(s); });
+      ax.appendChild(tk); ax.appendChild(h("div")); rowsHost.appendChild(ax);
+      idx.forEach(function (i) {
+        var row = h("div", "crow"), a = f.cv[i], b = f.shift[i];
+        row.appendChild(h("div", "name", D.names[i]));
+        var tr = h("div", "track");
+        [0.25, 0.5, 0.75].forEach(function (v) { var g = h("div", "gl"); g.style.left = (100 * v) + "%"; tr.appendChild(g); });
+        var ln = h("div", "link"); ln.style.left = (100 * Math.min(a, b)) + "%"; ln.style.width = (100 * Math.abs(a - b)) + "%"; tr.appendChild(ln);
+        var p1 = h("div", "pt"); p1.style.left = (100 * a) + "%"; p1.style.background = "var(--s-cv)"; tr.appendChild(p1);
+        var p2 = h("div", "pt"); p2.style.left = (100 * b) + "%"; p2.style.background = "var(--s-sh)"; tr.appendChild(p2);
+        row.appendChild(tr);
+        row.appendChild(h("div", "val", nf(b, 2)));
+        row.addEventListener("mousemove", function (ev) {
+          tipAt(ev, '<div class="t">' + D.names[i] + " · " + D.model_pt[S2.model] + "</div>Validação cruzada <b>" + nf(a, 2) +
+            "</b> (n = " + D.support.cv[i].toLocaleString("pt-BR") + ")<br>Deslocado <b>" + nf(b, 2) + "</b> (n = " + D.support.shift[i].toLocaleString("pt-BR") + ")");
+        });
+        row.addEventListener("mouseleave", function () { tip2.hidden = true; });
+        rowsHost.appendChild(row);
+      });
+    } else {
+      var T = D.tiers, keys = [["auto", "Automático", "--t-auto"], ["high", "Alta confiança", "--t-high"],
+        ["medium", "Média (revisão)", "--t-med"], ["manual", "Configuração manual", "--t-man"]];
+      idx.sort(function (a, b) { return T.auto[b] - T.auto[a]; });
+      sub.textContent = "Para onde vai cada conta no conjunto deslocado, com os limiares fixados na validação cruzada (regressão logística).";
+      lg.innerHTML = keys.map(function (k) { return '<span><span class="sw" style="background:var(' + k[2] + ')"></span>' + k[1] + "</span>"; }).join("");
+      cap.innerHTML = "Parcela de cada nível dentro da conta verdadeira; valor à direita = automático. Fonte: <code>results/tables/tiers_by_category.csv</code> (a versão da validação cruzada está no mesmo arquivo).";
+      idx.forEach(function (i) {
+        var row = h("div", "crow");
+        row.appendChild(h("div", "name", D.names[i]));
+        var tr = h("div", "track stack");
+        keys.forEach(function (k) { var s = h("div"); s.style.flex = String(T[k[0]][i]); s.style.background = "var(" + k[2] + ")"; tr.appendChild(s); });
+        row.appendChild(tr);
+        row.appendChild(h("div", "val", pc(T.auto[i], 0)));
+        row.addEventListener("mousemove", function (ev) {
+          tipAt(ev, '<div class="t">' + D.names[i] + " · deslocado</div>" + keys.map(function (k) { return k[1] + " <b>" + pc(T[k[0]][i], 0) + "</b>"; }).join("<br>"));
+        });
+        row.addEventListener("mouseleave", function () { tip2.hidden = true; });
+        rowsHost.appendChild(row);
+      });
+    }
+  }
+  seg(document.getElementById("seg-view"), [["f1", "F1 por conta"], ["tiers", "Níveis de confiança"]], S2.view, function (v) { S2.view = v; drawCats(); });
+  seg(document.getElementById("seg-model"), D.models.map(function (k) { return [k, D.model_pt[k]]; }), S2.model, function (v) { S2.model = v; drawCats(); });
+  drawCats();
+
+  // ---------------------------------------------------------------- panel 3: try a description
+  var M = D.web, S3 = { dir: "d" };
+  var codeIdx = {}; D.cats.forEach(function (c, i) { codeIdx[c] = i; });
+  var input = document.getElementById("try-text"), out = document.getElementById("try-out");
+  var EX = [["PIX ENVIADO ALVORADA COMERCIO LTDA", "d"], ["TARIFA PACOTE SERVICOS", "d"], ["PAGTO DAS SIMPLES NACIONAL 03/2026", "d"],
+    ["CRED VENDAS PAGAMAX DEBITO", "c"], ["REPASSE ADQUIRENCIA TAPPAY", "c"], ["PIX RECEBIDO JOAO SILVA", "c"], ["PRO-LABORE REF 05/2026 ANA LIMA", "d"]];
+  function run() {
+    var txt = input.value.trim();
+    out.textContent = "";
+    if (!txt) { out.appendChild(h("p", "caption", "Digite uma descrição ou escolha um exemplo.")); return; }
+    var p = btcProbs(btcScore(txt + " dir_" + S3.dir, M), M.T);
+    var order = p.map(function (v, i) { return i; }).sort(function (a, b) { return p[b] - p[a]; }).slice(0, 3);
+    order.forEach(function (k) {
+      var code = M.classes[k], r = h("div", "r");
+      r.appendChild(h("div", null, D.names[codeIdx[code]]));
+      var bw = h("div"); var b = h("div", "b"); b.style.width = Math.max(1, 100 * p[k]) + "%"; bw.appendChild(b); r.appendChild(bw);
+      r.appendChild(h("div", "v", pc(p[k])));
+      out.appendChild(r);
+    });
+    var top = p[order[0]], code0 = M.classes[order[0]];
+    var tier = M.manual.indexOf(code0) >= 0 ? ["Configuração manual", "warn"] : top >= M.t_auto ? ["Automático", ""] :
+      top >= M.t_high ? ["Alta confiança", ""] : ["Média: vai para revisão", "warn"];
+    var v = h("p", "verdict"); v.appendChild(document.createTextNode("Nível: "));
+    v.appendChild(h("span", "badge" + (tier[1] ? " " + tier[1] : ""), tier[0]));
+    out.appendChild(v);
+  }
+  seg(document.getElementById("seg-dir"), [["d", "Débito"], ["c", "Crédito"]], S3.dir, function (v) { S3.dir = v; run(); });
+  var chips = document.getElementById("chips");
+  EX.forEach(function (e) {
+    var b = h("button", null, e[0]); b.type = "button";
+    b.addEventListener("click", function () {
+      input.value = e[0]; S3.dir = e[1];
+      document.querySelectorAll("#seg-dir button").forEach(function (x, j) { x.setAttribute("aria-pressed", String((j === 0) === (e[1] === "d"))); });
+      run();
+    });
+    chips.appendChild(b);
+  });
+  input.addEventListener("input", run);
+  input.value = EX[0][0];
+  run();
+})();
+</script>
+</body>
+</html>

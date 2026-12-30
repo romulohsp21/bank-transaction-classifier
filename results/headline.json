@@ -1,0 +1,173 @@
+{
+  "synthetic": true,
+  "data": {
+    "n_train": 20000,
+    "n_shift": 5000,
+    "seed_train": 20261230,
+    "seed_shift": 20261231,
+    "n_categories": 26,
+    "label_noise_rate_train": 0.0297,
+    "label_noise_rate_shift": 0.0314
+  },
+  "metrics": {
+    "rules": {
+      "cv": {
+        "accuracy": 0.9181,
+        "macro_f1": 0.9390130021762512,
+        "accuracy_noisy_labels": 0.8909
+      },
+      "shift": {
+        "accuracy": 0.532,
+        "macro_f1": 0.49608888665810436,
+        "accuracy_noisy_labels": 0.5184
+      }
+    },
+    "lr": {
+      "cv": {
+        "accuracy": 0.97345,
+        "macro_f1": 0.9738016456141553,
+        "accuracy_noisy_labels": 0.9445
+      },
+      "shift": {
+        "accuracy": 0.575,
+        "macro_f1": 0.48530025978528585,
+        "accuracy_noisy_labels": 0.559
+      }
+    },
+    "svm": {
+      "cv": {
+        "accuracy": 0.9754,
+        "macro_f1": 0.9771250424392721,
+        "accuracy_noisy_labels": 0.9463
+      },
+      "shift": {
+        "accuracy": 0.607,
+        "macro_f1": 0.5399792313570285,
+        "accuracy_noisy_labels": 0.5892
+      }
+    },
+    "hgb": {
+      "cv": {
+        "accuracy": 0.88185,
+        "macro_f1": 0.8090111476765856,
+        "accuracy_noisy_labels": 0.85575
+      },
+      "shift": {
+        "accuracy": 0.4972,
+        "macro_f1": 0.3117084929670201,
+        "accuracy_noisy_labels": 0.4854
+      }
+    }
+  },
+  "cv_fold_sd_macro_f1": {
+    "rules": 0.005757586054441283,
+    "lr": 0.005403520427913746,
+    "svm": 0.003478489656432027,
+    "hgb": 0.12111864778108256
+  },
+  "temperature": {
+    "lr": 0.7751634741120201,
+    "svm": 0.2420011166826918,
+    "hgb": 1.7637287586543997
+  },
+  "thresholds": {
+    "lr": {
+      "t_auto": 0.8242327946083512,
+      "t_high": 0.3521676080888128
+    },
+    "svm": {
+      "t_auto": 0.8617500706625231,
+      "t_high": 0.26111764542861776
+    },
+    "hgb": {
+      "t_auto": 1.000000001,
+      "t_high": 1.000000001
+    },
+    "lr_needed_for_99_on_shift": 0.9975033918557463
+  },
+  "tiers": {
+    "cv": {
+      "auto": {
+        "share": 0.9584,
+        "precision": 0.9900354757929883
+      },
+      "high": {
+        "share": 0.03575,
+        "precision": 0.5300699300699301
+      },
+      "medium": {
+        "share": 0.0,
+        "precision": NaN
+      },
+      "manual": {
+        "share": 0.00585,
+        "precision": 0.9658119658119658
+      }
+    },
+    "shift": {
+      "auto": {
+        "share": 0.3682,
+        "precision": 0.7604562737642585
+      },
+      "high": {
+        "share": 0.4782,
+        "precision": 0.5353408615641991
+      },
+      "medium": {
+        "share": 0.1482,
+        "precision": 0.2388663967611336
+      },
+      "manual": {
+        "share": 0.0054,
+        "precision": 0.6666666666666666
+      }
+    }
+  },
+  "posthoc_direction_mask": {
+    "lr": {
+      "T": 0.791657814936591,
+      "t_auto": 0.8189579101831871,
+      "cv": {
+        "accuracy": 0.97345,
+        "macro_f1": 0.9738016456141553,
+        "auto_coverage": 0.95875,
+        "auto_precision": 0.9900391134289439
+      },
+      "shift": {
+        "accuracy": 0.612,
+        "macro_f1": 0.4967102898965026,
+        "auto_coverage": 0.399,
+        "auto_precision": 0.8150375939849624
+      }
+    },
+    "svm": {
+      "T": 0.25681779270289584,
+      "t_auto": 0.8522768665091087,
+      "cv": {
+        "accuracy": 0.9754,
+        "macro_f1": 0.9771250424392721,
+        "auto_coverage": 0.9659,
+        "auto_precision": 0.9900093177347552
+      },
+      "shift": {
+        "accuracy": 0.6296,
+        "macro_f1": 0.5455218380013568,
+        "auto_coverage": 0.2698,
+        "auto_precision": 0.8042994810971089
+      }
+    }
+  },
+  "web_model": {
+    "n_features": 2000,
+    "n_features_full": 32652,
+    "w_min": 0.3,
+    "agreement_with_full_in_distribution": 0.9926,
+    "agreement_with_full_on_shift": 0.7468,
+    "accuracy_on_shift": 0.532
+  },
+  "hypotheses": {
+    "H1_lr_beats_rules": "mixed",
+    "H3_auto_precision_shift_ge_98": "not supported"
+  },
+  "generated": "2026-12-30"
+}
